@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Per-user wishlist (see WishlistService).
+    match /wishlists/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Per-user shopping cart (see CartService).
+    match /cart/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // User profile + nested data (see UserProfileService, AuthService).
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+
+      match /addresses/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /cards/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /orders/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Checkout writes top-level orders; admin screen lists/updates all orders.
+    match /orders/{orderId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn();
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Store catalog — public read; authenticated writes (admin UI uses client SDK).
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+
+    match /store_categories/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    match /brands/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    match /subcategories/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    match /popular_categories/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    match /promo_banner/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+    match /promo_coupons/{docId} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+  }
+}
